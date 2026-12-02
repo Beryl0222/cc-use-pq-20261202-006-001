@@ -114,6 +114,12 @@ async function handle(store: InspectionStore, request: IncomingMessage, response
         output(response, run.created ? 201 : 200, run);
         return;
       }
+      case 'reel-runs': {
+        requireMethod(request, response, 'POST');
+        const run = store.insertReel(await readBody(request));
+        output(response, run.created ? 201 : 200, run);
+        return;
+      }
     }
   }
   if (parts.length === 2 && resource === 'setups' && id) {
@@ -127,6 +133,45 @@ async function handle(store: InspectionStore, request: IncomingMessage, response
     queryArgs(query, ['after', 'limit']);
     output(response, 200, store.list(id, query.get('after') ?? undefined, queryNumber(query, 'limit', 20)));
     return;
+  }
+  if (parts.length === 3 && resource === 'setups' && id && action === 'reel-runs') {
+    requireMethod(request, response, 'GET');
+    queryArgs(query, ['after', 'limit']);
+    output(response, 200, store.listReels(id, query.get('after') ?? undefined, queryNumber(query, 'limit', 20)));
+    return;
+  }
+  if (parts.length === 2 && resource === 'reel-runs' && id) {
+    requireMethod(request, response, 'GET');
+    queryArgs(query, []);
+    output(response, 200, store.reelReport(id));
+    return;
+  }
+  if (parts.length === 3 && resource === 'reel-runs' && id) {
+    switch (action) {
+      case 'replay':
+        requireMethod(request, response, 'GET');
+        queryArgs(query, []);
+        output(response, 200, store.replayReel(id));
+        return;
+      case 'tile':
+        requireMethod(request, response, 'GET');
+        queryArgs(query, ['stage', 'left', 'top', 'width', 'height']);
+        output(response, 200, store.reelWindow(id, query.get('stage') ?? '', {
+          left: queryNumber(query, 'left'), top: queryNumber(query, 'top'),
+          width: queryNumber(query, 'width'), height: queryNumber(query, 'height'),
+        }));
+        return;
+      case 'evidence':
+        requireMethod(request, response, 'GET');
+        queryArgs(query, ['filter', 'region']);
+        output(response, 200, store.reelEvidence(id, query.get('filter'), query.get('region')));
+        return;
+      case 'diagnostics':
+        requireMethod(request, response, 'POST');
+        queryArgs(query, []);
+        output(response, 200, store.reelDiagnostics(id, await readBody(request)));
+        return;
+    }
   }
   if (parts.length === 2 && resource === 'runs' && id) {
     requireMethod(request, response, 'GET');

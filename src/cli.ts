@@ -72,6 +72,40 @@ const commands: Record<string, Command> = {
     description: '浏览指定标定的报告目录第一页',
     run: (store, [id]) => store.list(id, undefined, 20),
   },
+  reel: {
+    arguments: ['setup.json', 'reel.json'],
+    description: '登记标定并执行一次包含多个卷段的检测',
+    run: (store, [setup, reel]) => {
+      const input = read(reel);
+      store.register(read(setup));
+      return store.insertReel(input);
+    },
+  },
+  'reel-scan': {
+    arguments: ['reel.json'],
+    description: '使用已登记的标定执行多卷段检测',
+    run: (store, [file]) => store.insertReel(read(file)),
+  },
+  'reel-report': {
+    arguments: ['reel-id'],
+    description: '读取多卷段检测报告',
+    run: (store, [id]) => store.reelReport(id),
+  },
+  'reel-replay': {
+    arguments: ['reel-id'],
+    description: '重放并复核多卷段检测报告指纹',
+    run: (store, [id]) => store.replayReel(id),
+  },
+  'reel-tile': {
+    arguments: ['reel-id', 'stage', 'window.json'],
+    description: '查看跨卷段阶段窗口，返回断带位置与每格所在卷段',
+    run: (store, [id, stage, file]) => store.reelWindow(id, stage, read(file)),
+  },
+  'reel-evidence': {
+    arguments: ['reel-id', 'filter', 'region'],
+    description: '查阅区域所在卷段、局部坐标及各相机参与情况',
+    run: (store, [id, filter, region]) => store.reelEvidence(id, filter, region),
+  },
 };
 
 function help() {

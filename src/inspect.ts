@@ -17,7 +17,7 @@ export interface Stage {
   peers?: Uint8Array;
 }
 
-function seamProfile(
+export function seamProfile(
   direct: Field, oblique: Field, consensus: Field,
 ) {
   const columns = [];

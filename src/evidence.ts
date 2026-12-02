@@ -1,4 +1,5 @@
 import { identifier, InputError } from './contract.js';
+import type { View } from './contract.js';
 import type { Field } from './field.js';
 import { Reason } from './field.js';
 import type { Inspection } from './inspect.js';
@@ -100,6 +101,31 @@ function differenceWithin(spans: Span[], direct: Field, oblique: Field, consensu
   };
 }
 
+export function buildRegionEvidence(
+  region: Region,
+  consensus: Field,
+  direct: Field,
+  oblique: Field,
+  cameraStages: Map<string, Field>,
+  cameraBits: { id: string; view: View; bit: number }[],
+  locate: (row: number) => number,
+) {
+  const overlap = differenceWithin(region.spans, direct, oblique, consensus);
+  const cameras = cameraBits.map(({ id, bit, view }) => ({
+    id,
+    view,
+    bit,
+    ...sensorEvidence(cameraStages.get(id), consensus, region.spans, bit),
+  }));
+  return {
+    region,
+    cameras,
+    overlap,
+    firstTick: locate(region.bounds.y[0]),
+    endTick: locate(region.bounds.y[1]),
+  };
+}
+
 export function regionEvidence(result: Inspection, filterValue: unknown, regionValue: unknown) {
   const filter = identifier(filterValue, 'filter');
   if (typeof regionValue !== 'string' || !/^[-A-Za-z0-9_]{3,80}$/.test(regionValue)) {
@@ -111,19 +137,12 @@ export function regionEvidence(result: Inspection, filterValue: unknown, regionV
   const consensus = result.stages.get('consensus')!.field;
   const direct = result.stages.get('direct')!.field;
   const oblique = result.stages.get('oblique')!.field;
-  const overlap = differenceWithin(region.spans, direct, oblique, consensus);
-  const cameras = result.report.cameraBits.map(({ id, bit, view }) => ({
-    id,
-    view,
-    bit,
-    ...sensorEvidence(result.stages.get('camera:' + id)?.field, consensus, region.spans, bit),
-  }));
   const { firstTick, stride } = result.report.grid;
-  return {
-    region,
-    cameras,
-    overlap,
-    firstTick: firstTick + region.bounds.y[0] * stride,
-    endTick: firstTick + region.bounds.y[1] * stride,
-  };
+  const locate = (row: number) => firstTick + row * stride;
+  return buildRegionEvidence(
+    region, consensus, direct, oblique,
+    new Map([...result.stages].filter(([name]) => name.startsWith('camera:'))
+      .map(([name, stage]) => [name.slice('camera:'.length), stage.field])),
+    result.report.cameraBits, locate,
+  );
 }

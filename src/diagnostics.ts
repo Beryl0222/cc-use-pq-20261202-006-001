@@ -2,9 +2,15 @@ import { finite, integer, object, strict, InputError } from './contract.js';
 import { Reason } from './field.js';
 import type { Field } from './field.js';
 import { readWindow } from './inspect.js';
-import type { Inspection, Window } from './inspect.js';
+import type { Stage, Window } from './inspect.js';
 
 type CellKind = 'agreement' | 'disagreement' | 'direct-only' | 'oblique-only' | 'unobserved';
+
+/** 诊断只需要阶段网格；报告内容由单段或多卷段各自的定位函数解释。 */
+export interface DiagnosticInput {
+  stages: Map<string, Stage>;
+  report?: { grid: { firstTick: number; stride: number } };
+}
 
 interface DiagnosticSettings {
   window: Window;
@@ -165,7 +171,12 @@ function excursions(samples: Observation[], x: number, firstRow: number, minimum
   return findings;
 }
 
-export function opticalDiagnostics(result: Inspection, config: unknown) {
+export function opticalDiagnostics(
+  result: DiagnosticInput,
+  config: unknown,
+  locate?: (row: number) => number,
+) {
+  const locateRow = locate ?? defaultLocate(result);
   const direct = result.stages.get('direct')?.field;
   const oblique = result.stages.get('oblique')?.field;
   const consensus = result.stages.get('consensus')?.field;
@@ -184,10 +195,9 @@ export function opticalDiagnostics(result: Inspection, config: unknown) {
     }
     samplesByRow.push(row);
   }
-  const { firstTick, stride } = result.report.grid;
   const rows = samplesByRow.map((samples, index) => {
     const y = window.top + index;
-    return { y, tick: firstTick + y * stride, ...band(samples, options) };
+    return { y, tick: locateRow(y), ...band(samples, options) };
   });
   const columns = samplesByColumn.map((samples, index) => ({
     x: window.left + index, ...band(samples, options),
@@ -201,8 +211,15 @@ export function opticalDiagnostics(result: Inspection, config: unknown) {
     columns,
     intervals: intervals.map(item => ({
       ...item,
-      firstTick: firstTick + item.firstRow * stride,
-      endTick: firstTick + item.endRow * stride,
+      firstTick: locateRow(item.firstRow),
+      endTick: locateRow(item.endRow),
     })),
   };
+}
+
+function defaultLocate(result: DiagnosticInput): (row: number) => number {
+  const grid = result.report?.grid;
+  if (!grid) throw new InputError('run', '缺少网格坐标信息');
+  const { firstTick, stride } = grid;
+  return row => firstTick + row * stride;
 }
